@@ -8,23 +8,83 @@ board:
   rows: 8
 button_positions:
   batdau:
-    x: 1263
-    y: 557
+    x: 1259
+    y: 564
   chien:
-    x: 451
-    y: 517
+    x: 1320
+    y: 808
   nhan:
-    x: 723
-    y: 701
+    x: 716
+    y: 697
   the_bai:
-    x: 698
-    y: 773
+    x: 697
+    y: 731
 button_regions:
+  batdau:
+    height: 23
+    left: 679
+    top: 499
+    width: 107
+  chien:
+    height: 58
+    left: 390
+    top: 552
+    width: 49
   nhan:
-    height: 41
-    left: 649
-    top: 681
-    width: 143
+    height: 33
+    left: 667
+    top: 684
+    width: 115
+  the_bai:
+    height: 18
+    left: 743
+    top: 772
+    width: 18
+  tower_batdau:
+    height: 23
+    left: 685
+    top: 499
+    width: 97
+  tower_chonpet:
+    height: 27
+    left: 375
+    top: 653
+    width: 35
+  tower_chonpetitem:
+    height: 60
+    left: 254
+    top: 438
+    width: 71
+  tower_hehoa:
+    height: 14
+    left: 324
+    top: 164
+    width: 22
+  tower_hekim:
+    height: 16
+    left: 108
+    top: 164
+    width: 22
+  tower_hemoc:
+    height: 14
+    left: 178
+    top: 164
+    width: 24
+  tower_hetho:
+    height: 13
+    left: 396
+    top: 165
+    width: 22
+  tower_hethuy:
+    height: 14
+    left: 251
+    top: 165
+    width: 23
+  tower_nhan:
+    height: 29
+    left: 663
+    top: 687
+    width: 120
 calculation:
   beam_width_ratio: 0.3
   cascade_max_depth: 15
@@ -67,7 +127,7 @@ game_region:
   height: 842
   left: 0
   top: 0
-  width: 1442
+  width: 1440
 game_window:
   height: 838
   left: 0
@@ -113,15 +173,18 @@ scoring:
   special_gem: 50
   unlock_tile: 20
 screen:
-  height: 567
-  left: 433
-  top: 72
-  width: 576
+  height: 578
+  left: 430
+  top: 67
+  width: 579
 timer_region:
-  height: 112
-  left: 304
-  top: 199
-  width: 107
+  height: 96
+  left: 319
+  top: 209
+  width: 86
+tower_mode:
+  active: true
+  start_element: thuy
 turn_detection:
   detection_method: ocr
   enabled: true

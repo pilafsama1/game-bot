@@ -153,6 +153,40 @@ class MouseController:
         time.sleep(random.uniform(0.05, 0.1))
         pyautogui.click()
     
+    def click_random_in_region(self, region: dict):
+        """
+        Click at a random position within a defined region
+        
+        Args:
+            region: Dictionary with region coordinates
+                   {"top": y, "left": x, "width": w, "height": h}
+        """
+        # Extract region boundaries (absolute screen coordinates)
+        left = region.get('left', 0)
+        top = region.get('top', 0)
+        width = region.get('width', 100)
+        height = region.get('height', 60)
+        
+        # Calculate random position within region
+        # Đảm bảo random nằm trong [left, left+width) và [top, top+height)
+        random_x = random.randint(left, left + width - 1)
+        random_y = random.randint(top, top + height - 1)
+        
+        # Add small human variation (±3 pixels)
+        random_x += random.randint(-3, 3)
+        random_y += random.randint(-3, 3)
+        
+        # Move to position with human-like movement
+        duration = random.uniform(0.2, 0.4)
+        pyautogui.moveTo(random_x, random_y, duration=duration, tween=pyautogui.easeInOutQuad)
+        
+        # Small delay then click
+        time.sleep(random.uniform(0.05, 0.1))
+        pyautogui.click()
+        
+        print(f"   🖱️  Click ngẫu nhiên tại ({random_x}, {random_y}) trong vùng({left}, {top}, {width}x{height})")
+        print(f"   🖱️  Clicked at ({random_x}, {random_y}) in region")
+    
     def execute_move(self, move: Move, add_variation: bool = True):
         """
         Execute a game move

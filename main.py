@@ -458,7 +458,7 @@ class GameBot:
                     if self.config['debug']['verbose']:
                         print("⏸ Không phát hiện timer - Kiểm tra nút Nhận trong vùng đã set...")
                     
-                    # Kiểm tra xem có config vùng nút Nhận không
+                    # Kiểm tra xem có config vùng nút không
                     button_regions = self.config.get('button_regions', {})
                     
                     if not button_regions.get('nhan'):
@@ -466,11 +466,10 @@ class GameBot:
                             print("  ⚠️ Chưa config vùng nút Nhận. Chạy GUI để set vùng!")
                         return False
                     
-                    # Lấy vị trí nút từ config
-                    button_pos_config = self.config.get('button_positions', {})
-                    if not button_pos_config.get('nhan') or not button_pos_config.get('chien') or not button_pos_config.get('batdau'):
+                    # Kiểm tra các vùng nút khác
+                    if not button_regions.get('chien') or not button_regions.get('batdau'):
                         if self.config['debug']['verbose']:
-                            print("  ⚠️ Chưa config đủ vị trí 3 nút. Chạy GUI để set!")
+                            print("  ⚠️ Chưa config đủ vùng nút Chiến hoặc Bắt đầu. Chạy GUI để set!")
                         return False
                     
                     # Chụp vùng nút Nhận
@@ -534,26 +533,23 @@ class GameBot:
                     
                     if nhan_detected:
                         # ===============================================
-                        # CÓ NÚT "NHẬN" → Nhấn chuỗi 3 nút theo vị trí đã set
+                        # CÓ NÚT "NHẬN" → Nhấn chuỗi 3 nút bằng vùng random-click
                         # ===============================================
                         print("\n🎁 Phát hiện nút 'Nhận' trong vùng đã set - Bắt đầu chuỗi auto-click")
                         
-                        # 1. Nhấn "Nhận"
-                        nhan_pos = button_pos_config['nhan']
-                        print(f"  1️⃣ Click 'Nhận' tại ({nhan_pos['x']}, {nhan_pos['y']})")
-                        self.state_manager.click_at_position(nhan_pos['x'], nhan_pos['y'])
+                        # 1. Nhấn "Nhận" - click random trong vùng
+                        print(f"  1️⃣ Click ngẫu nhiên trong vùng 'Nhận'")
+                        self.state_manager.click_button_by_region('nhan')
                         time.sleep(1.5)
                         
-                        # 2. Nhấn "Chiến"
-                        chien_pos = button_pos_config['chien']
-                        print(f"  2️⃣ Click 'Chiến' tại ({chien_pos['x']}, {chien_pos['y']})")
-                        self.state_manager.click_at_position(chien_pos['x'], chien_pos['y'])
+                        # 2. Nhấn "Chiến" - click random trong vùng
+                        print(f"  2️⃣ Click ngẫu nhiên trong vùng 'Chiến'")
+                        self.state_manager.click_button_by_region('chien')
                         time.sleep(1.5)
                         
-                        # 3. Nhấn "Bắt đầu"
-                        batdau_pos = button_pos_config['batdau']
-                        print(f"  3️⃣ Click 'Bắt đầu' tại ({batdau_pos['x']}, {batdau_pos['y']})")
-                        self.state_manager.click_at_position(batdau_pos['x'], batdau_pos['y'])
+                        # 3. Nhấn "Bắt đầu" - click random trong vùng
+                        print(f"  3️⃣ Click ngẫu nhiên trong vùng 'Bắt đầu'")
+                        self.state_manager.click_button_by_region('batdau')
                         
                         print("✅ Hoàn thành chuỗi 3 nút → Tiếp tục màn chơi mới\n")
                         time.sleep(1.5)
@@ -581,23 +577,30 @@ class GameBot:
                     print(f"✓ Timer: {timer_value}s → Đến lượt chơi!")
                 
                 # Click nút thẻ bài (nếu đã config)
-                button_pos_config = self.config.get('button_positions', {})
-                if button_pos_config.get('the_bai'):
-                    the_bai_pos = button_pos_config['the_bai']
+                button_regions = self.config.get('button_regions', {})
+                if button_regions.get('the_bai'):
                     if self.config['debug']['verbose']:
-                        print(f"🃏 Click nút Thẻ Bài tại ({the_bai_pos['x']}, {the_bai_pos['y']})")
+                        the_bai_region = button_regions['the_bai']
+                        print(f"🃏 Click ngẫu nhiên trong vùng Thẻ Bài (left={the_bai_region['left']}, top={the_bai_region['top']})")
                     
                     if self.state_manager:
-                        self.state_manager.click_at_position(the_bai_pos['x'], the_bai_pos['y'])
+                        self.state_manager.click_button_by_region('the_bai')
                     else:
-                        # Fallback: dùng pyautogui trực tiếp
-                        import pyautogui
-                        pyautogui.click(the_bai_pos['x'], the_bai_pos['y'])
+                        # Fallback: dùng mouse controller
+                        try:
+                            from controller import MouseController
+                            temp_controller = MouseController(
+                                board_top=0, board_left=0,
+                                cell_width=72, cell_height=72
+                            )
+                            temp_controller.click_random_in_region(button_regions['the_bai'])
+                        except Exception as e:
+                            print(f"⚠️ Lỗi click thẻ bài: {e}")
                     
                     time.sleep(0.2)  # Delay nhỏ sau khi click
                 else:
                     if self.config['debug']['verbose']:
-                        print("⚠️ Chưa config vị trí nút Thẻ Bài - Bỏ qua")
+                        print("⚠️ Chưa config vùng nút Thẻ Bài - Bỏ qua")
             
             # ============================================================
             # BƯỚC 2: ĐỢI BOARD ỔN ĐỊNH

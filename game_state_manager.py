@@ -11,6 +11,7 @@ import cv2
 from enum import Enum
 from typing import Optional, Tuple
 from ui_detector import UIDetector
+from controller import MouseController
 
 
 class GameState(Enum):
@@ -41,6 +42,20 @@ class GameStateManager:
         # Initialize UI detector
         self.ui_detector = UIDetector(config)
         
+        # Initialize mouse controller for clicking buttons
+        self.mouse_controller = MouseController(
+            board_top=board_region['top'],
+            board_left=board_region['left'],
+            cell_width=board_region.get('width', 576) // 8,
+            cell_height=board_region.get('height', 567) // 8,
+            drag_duration=config.get('mouse', {}).get('drag_duration', 0.3),
+            random_delay_min=config.get('mouse', {}).get('random_delay_min', 0.1),
+            random_delay_max=config.get('mouse', {}).get('random_delay_max', 0.3)
+        )
+        
+        # Get button regions from config
+        self.button_regions = config.get('button_regions', {})
+        
         # Automation settings
         self.automation_config = config.get('game_automation', {})
         self.enabled = self.automation_config.get('enabled', True)
@@ -70,6 +85,49 @@ class GameStateManager:
             img = cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
         
         return img
+    
+    def click_at_position(self, x: int, y: int, relative: bool = False):
+        """
+        Click at fixed position on screen
+        
+        Args:
+            x: X coordinate
+            y: Y coordinate
+            relative: If True, x/y are relative to game window (default False for absolute coordinates)
+        """
+        if relative:
+            # Convert relative position to absolute screen position
+            abs_x = self.game_window['left'] + x
+            abs_y = self.game_window['top'] + y
+        else:
+            # Use as absolute coordinates
+            abs_x = x
+            abs_y = y
+        
+        # Move and click
+        pyautogui.moveTo(abs_x, abs_y, duration=0.2)
+        time.sleep(0.1)
+        pyautogui.click()
+        
+        print(f"   🖱️  Clicked at ({abs_x}, {abs_y})")
+    
+    def click_button_by_region(self, button_name: str):
+        """
+        Click a button using its region (random position within region)
+        
+        Args:
+            button_name: Name of button ('nhan', 'chien', 'batdau', 'the_bai')
+            
+        Returns:
+            True if clicked successfully, False if region not found
+        """
+        region = self.button_regions.get(button_name)
+        if not region:
+            print(f"❌ Không tìm thấy region cho nút '{button_name}'")
+            return False
+        
+        self.mouse_controller.click_random_in_region(region)
+        return True
     
     def detect_current_state(self, silent: bool = False) -> GameState:
         """
@@ -117,111 +175,83 @@ class GameStateManager:
             # Assume PLAYING if no special buttons detected
             return GameState.PLAYING
     
-    def click_at_position(self, x: int, y: int, relative: bool = True):
-        """
-        Click at position in game window
-        
-        Args:
-            x: X coordinate
-            y: Y coordinate
-            relative: If True, x/y are relative to game window
-        """
-        if relative:
-            # Convert relative position to absolute screen position
-            abs_x = self.game_window['left'] + x
-            abs_y = self.game_window['top'] + y
-        else:
-            abs_x = x
-            abs_y = y
-        
-        # Move and click
-        pyautogui.moveTo(abs_x, abs_y, duration=0.2)
-        time.sleep(0.1)
-        pyautogui.click()
-        
-        print(f"   🖱️  Clicked at ({abs_x}, {abs_y})")
-    
     def handle_reward_screen(self) -> bool:
         """
-        Handle reward screen - Click "Nhận" button, then wait and handle next
+        Handle reward screen - Click "Nhận" button with random position in region
         
         Returns:
             True if handled successfully
         """
         print("\n🎁 Phát hiện màn REWARD - Đang tìm nút 'Nhận'...")
         
-        start_time = time.time()
-        screenshot = self.capture_game_window()
-        button_pos = self.ui_detector.detect_button(screenshot, 'nhan', use_region_hint=True)
-        elapsed = time.time() - start_time
-        
-        if button_pos:
-            print(f"   ✓ Tìm thấy nút 'Nhận' tại ({button_pos[0]}, {button_pos[1]}) trong {elapsed:.2f}s")
-            self.click_at_position(button_pos[0], button_pos[1])
-            print("✅ Đã nhấn 'Nhận'!")
-            
-            # Wait 2 seconds then look for "Chiến"
-            print("⏳ Đợi 2 giây...")
-            time.sleep(2.0)
-            
-            return self.handle_map_screen()
-        else:
-            print(f"❌ KHÔNG TÌM THẤY nút 'Nhận' (đã tìm {elapsed:.2f}s)")
-            print("💡 Kiểm tra: OCR có hoạt động không? Tesseract đã cài chưa?")
+        # Get button region from config
+        nhan_region = self.button_regions.get('nhan')
+        if not nhan_region:
+            print("❌ Không tìm thấy config button_regions.nhan")
             return False
+        
+        print(f"   ✓ Sử dụng vùng 'Nhận': left={nhan_region['left']}, top={nhan_region['top']}, width={nhan_region['width']}, height={nhan_region['height']}")
+        
+        # Click random position in the region
+        self.mouse_controller.click_random_in_region(nhan_region)
+        print("✅ Đã nhấn 'Nhận'!")
+        
+        # Wait 2 seconds then look for "Chiến"
+        print("⏳ Đợi 2 giây...")
+        time.sleep(2.0)
+        
+        return self.handle_map_screen()
     
     def handle_map_screen(self) -> bool:
         """
-        Handle map screen - Click "Chiến" button, then wait and handle next
+        Handle map screen - Click "Chiến" button with random position in region
         
         Returns:
             True if handled successfully
         """
         print("\n🗺️  Phát hiện màn MAP - Đang nhấn 'Chiến'...")
         
-        start_time = time.time()
-        screenshot = self.capture_game_window()
-        button_pos = self.ui_detector.detect_button(screenshot, 'chien', use_region_hint=True)
-        elapsed = time.time() - start_time
-        
-        if button_pos:
-            print(f"   ✓ Tìm thấy nút 'Chiến' tại ({button_pos[0]}, {button_pos[1]}) trong {elapsed:.2f}s")
-            self.click_at_position(button_pos[0], button_pos[1])
-            print("✅ Đã nhấn 'Chiến'!")
-            
-            # Wait 2 seconds then look for "Bắt đầu"
-            print("⏳ Đợi 2 giây...")
-            time.sleep(2.0)
-            
-            return self.handle_ready_screen()
-        else:
-            print(f"⚠️ Không tìm thấy nút 'Chiến' (đã tìm {elapsed:.2f}s)")
+        # Get button region from config
+        chien_region = self.button_regions.get('chien')
+        if not chien_region:
+            print("❌ Không tìm thấy config button_regions.chien")
             return False
+        
+        print(f"   ✓ Sử dụng vùng 'Chiến': left={chien_region['left']}, top={chien_region['top']}, width={chien_region['width']}, height={chien_region['height']}")
+        
+        # Click random position in the region
+        self.mouse_controller.click_random_in_region(chien_region)
+        print("✅ Đã nhấn 'Chiến'!")
+        
+        # Wait 2 seconds then look for "Bắt đầu"
+        print("⏳ Đợi 2 giây...")
+        time.sleep(2.0)
+        
+        return self.handle_ready_screen()
     
     def handle_ready_screen(self) -> bool:
         """
-        Handle ready screen - Click "Bắt đầu" button
+        Handle ready screen - Click "Bắt đầu" button with random position in region
         
         Returns:
             True if handled successfully
         """
         print("\n⚔️  Phát hiện màn READY - Đang nhấn 'Bắt đầu'...")
         
-        start_time = time.time()
-        screenshot = self.capture_game_window()
-        button_pos = self.ui_detector.detect_button(screenshot, 'batdau', use_region_hint=True)
-        elapsed = time.time() - start_time
-        
-        if button_pos:
-            print(f"   ✓ Tìm thấy nút 'Bắt đầu' tại ({button_pos[0]}, {button_pos[1]}) trong {elapsed:.2f}s")
-            self.click_at_position(button_pos[0], button_pos[1])
-            print("✅ Đã nhấn 'Bắt đầu'!")
-            print("🎮 Chuẩn bị chơi match-3...\n")
-            time.sleep(2.0)  # Wait for game to start
-            return True
-        else:
-            print(f"⚠️ Không tìm thấy nút 'Bắt đầu' (đã tìm {elapsed:.2f}s)")
+        # Get button region from config
+        batdau_region = self.button_regions.get('batdau')
+        if not batdau_region:
+            print("❌ Không tìm thấy config button_regions.batdau")
             return False
+        
+        print(f"   ✓ Sử dụng vùng 'Bắt đầu': left={batdau_region['left']}, top={batdau_region['top']}, width={batdau_region['width']}, height={batdau_region['height']}")
+        
+        # Click random position in the region
+        self.mouse_controller.click_random_in_region(batdau_region)
+        print("✅ Đã nhấn 'Bắt đầu'!")
+        print("🎮 Chuẩn bị chơi match-3...\n")
+        time.sleep(2.0)  # Wait for game to start
+        return True
     
     def update_and_handle_state(self, silent_check: bool = False) -> GameState:
         """
